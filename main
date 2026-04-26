@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Olive Media</title>
+<style>
+body{margin:0;font-family:Arial;background:#0f172a;color:white;}
+header{background:#14532d;padding:15px;text-align:center;font-size:22px;font-weight:bold;position:sticky;top:0;}
+.container{max-width:700px;margin:0 auto;padding:10px;}
+.box{background:#1e293b;padding:10px;border-radius:12px;margin-bottom:12px;}
+textarea,input{width:100%;border-radius:10px;border:none;padding:10px;margin-top:6px;}
+button{margin-top:8px;padding:10px;border:none;border-radius:10px;background:#22c55e;color:black;font-weight:bold;cursor:pointer;}
+.post{background:#1e293b;padding:12px;border-radius:12px;margin-bottom:12px;}
+.avatar{width:50px;height:50px;border-radius:50%;object-fit:cover;}
+.nav{position:fixed;bottom:0;width:100%;background:#14532d;display:flex;justify-content:space-around;padding:10px 0;}
+.hidden{display:none;}
+</style>
+</head>
+<body>
+<header>Olive Media</header>
+<div class="container">
+
+<div id="authBox" class="box">
+<input id="usernameInput" placeholder="Username">
+<input id="passwordInput" type="password" placeholder="Password">
+<button onclick="signup()">Sign Up</button>
+<button onclick="login()">Login</button>
+</div>
+
+<div id="app" class="hidden">
+
+<div id="homePage">
+<div class="box">
+<textarea id="postInput" placeholder="Post..."></textarea>
+<input id="imageInput" placeholder="Image URL">
+<button onclick="createPost()">Post</button>
+</div>
+<div id="feed"></div>
+</div>
+
+<div id="profilePage" class="hidden">
+<div id="profile"></div>
+<input id="avatarInput" placeholder="Profile picture URL">
+<button onclick="setAvatar()">Update Picture</button>
+</div>
+
+<div id="searchPage" class="hidden">
+<input id="searchInput" placeholder="Search users">
+<button onclick="searchUser()">Search</button>
+<div id="searchResult"></div>
+</div>
+
+<div id="messagesPage" class="hidden">
+<input id="dmUser" placeholder="Send to user">
+<input id="dmText" placeholder="Message">
+<button onclick="sendDM()">Send</button>
+<div id="dmBox"></div>
+</div>
+
+</div>
+
+</div>
+
+<div class="nav hidden" id="navBar">
+<button onclick="showPage('home')">🏠</button>
+<button onclick="showPage('search')">🔍</button>
+<button onclick="showPage('profile')">👤</button>
+<button onclick="showPage('messages')">💬</button>
+</div>
+
+<script>
+let users=JSON.parse(localStorage.getItem('users')||'{}');
+let posts=JSON.parse(localStorage.getItem('posts')||'[]');
+let dms=JSON.parse(localStorage.getItem('dms')||'{}');
+let currentUser=localStorage.getItem('user');
+
+function save(){
+localStorage.setItem('users',JSON.stringify(users));
+localStorage.setItem('posts',JSON.stringify(posts));
+localStorage.setItem('dms',JSON.stringify(dms));
+}
+
+function signup(){
+let u=usernameInput.value;
+let p=passwordInput.value;
+if(!u||!p)return;
+if(users[u])return;
+users[u]={pass:p,avatar:'',followers:[],following:[],verified:u==='Olive Media'};
+save();
+}
+
+function login(){
+let u=usernameInput.value;
+let p=passwordInput.value;
+if(!users[u]||users[u].pass!==p)return;
+currentUser=u;
+localStorage.setItem('user',u);
+init();
+}
+
+function createPost(){
+let t=postInput.value;
+let img=imageInput.value;
+if(!t)return;
+posts.push({user:currentUser,text:t,img,likes:0});
+postInput.value='';imageInput.value='';
+save();render();
+}
+
+function render(){
+feed.innerHTML='';
+posts.slice().reverse().forEach(p=>{
+let div=document.createElement('div');
+div.className='post';
+let u=users[p.user];
+
+let name=document.createElement('b');
+name.innerText=p.user+(u.verified?' ✔':'');
+name.onclick=()=>viewProfile(p.user);
+
+let text=document.createElement('p');
+text.innerText=p.text;
+
+let like=document.createElement('button');
+like.innerText='❤ '+p.likes;
+like.onclick=()=>{p.likes++;save();render();};
+
+// double tap
+let lastTap=0;
+div.onclick=()=>{
+let now=Date.now();
+if(now-lastTap<300){p.likes++;save();render();}
+lastTap=now;
+};
+
+if(p.img){
+let im=document.createElement('img');im.src=p.img;
+div.appendChild(im);
+}
+
+div.appendChild(name);
+div.appendChild(text);
+div.appendChild(like);
+feed.appendChild(div);
+});
+}
+
+function viewProfile(user){
+showPage('profile');
+let u=users[user];
+profile.innerHTML=`${u.avatar?`<img class='avatar' src='${u.avatar}'>`:''}<br><b>${user}${u.verified?' ✔':''}</b><br>Followers:${u.followers.length}`;
+}
+
+function setAvatar(){
+users[currentUser].avatar=avatarInput.value;
+save();render();
+}
+
+function searchUser(){
+let q=searchInput.value;
+if(users[q]){
+searchResult.innerHTML=`<b onclick="viewProfile('${q}')">${q}</b>`;
+}
+}
+
+function sendDM(){
+let to=dmUser.value;
+let msg=dmText.value;
+if(!dms[to])dms[to]=[];
+dms[to].push(currentUser+': '+msg);
+save();renderDM();
+}
+
+function renderDM(){
+dmBox.innerHTML='';
+let msgs=dms[currentUser]||[];
+msgs.forEach(m=>{
+let d=document.createElement('div');d.innerText=m;dmBox.appendChild(d);
+});
+}
+
+function showPage(p){
+homePage.style.display=p==='home'?'block':'none';
+profilePage.style.display=p==='profile'?'block':'none';
+searchPage.style.display=p==='search'?'block':'none';
+messagesPage.style.display=p==='messages'?'block':'none';
+}
+
+function init(){
+if(currentUser){
+authBox.style.display='none';
+app.classList.remove('hidden');
+navBar.classList.remove('hidden');
+render();renderDM();
+}
+}
+
+init();
+</script>
+</body>
+</html>
